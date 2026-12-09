@@ -15,6 +15,9 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+const placementRoutes = require("./routes/placementRoutes");
+
+app.use("/api/placements", placementRoutes);
 
 connectDB().then(() => {
   app.listen(PORT, () => {
