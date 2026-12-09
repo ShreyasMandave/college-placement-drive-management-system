@@ -85,6 +85,103 @@ const getPlacementRecordById = async (req, res) => {
     return res.status(500).json({ message: err.message });
   }
 };
+// POST /api/placements/:id/apply (Student only)
+const applyToPlacement = async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid placement record ID" });
+    }
+
+    const { branch, cgpa } = req.body;
+    if (!branch || cgpa === undefined) {
+      return res.status(400).json({ message: "branch and cgpa are required" });
+    }
+
+    const normalizedBranch = String(branch).trim().toUpperCase();
+    const numericCgpa = Number(cgpa);
+
+    const record = await PlacementRecord.findById(req.params.id);
+    if (!record) {
+      return res.status(404).json({ message: "Placement record not found" });
+    }
+
+    if (!record.eligibleBranches.includes(normalizedBranch)) {
+      return res.status(400).json({ message: "Branch is not eligible for this drive" });
+    }
+
+    if (numericCgpa < record.minCgpa) {
+      return res.status(400).json({
+        message: `Minimum CGPA required is ${record.minCgpa}`,
+      });
+    }
+
+    const alreadyApplied = record.applicants.some(
+      (app) => app.student.toString() === req.user._id.toString()
+    );
+    if (alreadyApplied) {
+      return res.status(409).json({ message: "You have already applied to this drive" });
+    }
+
+    record.applicants.push({
+      student: req.user._id,
+      branch: normalizedBranch,
+      cgpa: numericCgpa,
+    });
+
+    await record.save();
+
+    return res.status(201).json({
+      message: "Application submitted",
+      record,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+// GET /api/placements/summary (Authenticated students & TPOs)
+const getPlacementSummary = async (req, res) => {
+  try {
+    const records = await PlacementRecord.find();
+
+    const totalDrives = records.length;
+    const avgPackageLpa =
+      totalDrives > 0
+        ? Number(
+            (
+              records.reduce((sum, r) => sum + Number(r.packageLpa || 0), 0) / totalDrives
+            ).toFixed(2)
+          )
+        : 0;
+    const highestPackageLpa =
+      totalDrives > 0
+        ? Math.max(...records.map((r) => Number(r.packageLpa || 0)))
+        : 0;
+
+    const statusCounts = records.reduce(
+      (acc, r) => {
+        acc[r.status] = (acc[r.status] || 0) + 1;
+        return acc;
+      },
+      { upcoming: 0, ongoing: 0, completed: 0 }
+    );
+
+    const totalApplications = records.reduce(
+      (sum, r) => sum + (r.applicants ? r.applicants.length : 0),
+      0
+    );
+
+    return res.status(200).json({
+      totalDrives,
+      totalApplications,
+      avgPackageLpa,
+      highestPackageLpa,
+      statusCounts,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
 
 // PATCH /api/placements/:id (TPO only)
 const updatePlacementRecord = async (req, res) => {
@@ -152,4 +249,6 @@ module.exports = {
   getPlacementRecordById,
   updatePlacementRecord,
   deletePlacementRecord,
+  applyToPlacement,
+  getPlacementSummary,
 };

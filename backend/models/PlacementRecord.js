@@ -1,5 +1,37 @@
 const mongoose = require("mongoose");
 
+const applicantSchema = new mongoose.Schema(
+  {
+    student: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    branch: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      required: true,
+    },
+    cgpa: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 10,
+    },
+    status: {
+      type: String,
+      enum: ["applied", "shortlisted", "selected", "rejected"],
+      default: "applied",
+    },
+    appliedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false }
+);
+
 const placementRecordSchema = new mongoose.Schema(
   {
     companyName: {
@@ -35,6 +67,10 @@ const placementRecordSchema = new mongoose.Schema(
       type: String,
       enum: ["upcoming", "ongoing", "completed"],
       default: "upcoming",
+    },
+    applicants: {
+      type: [applicantSchema],
+      default: [],
     },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
