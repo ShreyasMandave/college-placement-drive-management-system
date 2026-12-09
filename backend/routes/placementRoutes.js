@@ -7,6 +7,7 @@ const {
   deletePlacementRecord,
   applyToPlacement,
   getPlacementSummary,
+  updateApplicantStatus,
 } = require("../controllers/placementController");
 const { protect, authorizeRoles } = require("../middleware/authMiddleware");
 
@@ -22,6 +23,11 @@ router.post("/:id/apply", authorizeRoles("student"), applyToPlacement);
 
 router.post("/", authorizeRoles("tpo"), createPlacementRecord);
 router.patch("/:id", authorizeRoles("tpo"), updatePlacementRecord);
+router.patch(
+  "/:id/applicants/:studentId",
+  authorizeRoles("tpo"),
+  updateApplicantStatus
+);
 router.delete("/:id", authorizeRoles("tpo"), deletePlacementRecord);
 
 module.exports = router;

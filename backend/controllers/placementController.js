@@ -242,6 +242,42 @@ const deletePlacementRecord = async (req, res) => {
     return res.status(500).json({ message: err.message });
   }
 };
+// PATCH /api/placements/:id/applicants/:studentId (TPO only)
+const updateApplicantStatus = async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id) || !isValidObjectId(req.params.studentId)) {
+      return res.status(400).json({ message: "Invalid placement or student ID" });
+    }
+
+    const { status } = req.body;
+    const allowedStatuses = ["applied", "shortlisted", "selected", "rejected"];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ message: "Invalid applicant status" });
+    }
+
+    const record = await PlacementRecord.findById(req.params.id);
+    if (!record) {
+      return res.status(404).json({ message: "Placement record not found" });
+    }
+
+    const applicant = record.applicants.find(
+      (app) => app.student.toString() === req.params.studentId
+    );
+    if (!applicant) {
+      return res.status(404).json({ message: "Applicant not found for this drive" });
+    }
+
+    applicant.status = status;
+    await record.save();
+
+    return res.status(200).json({
+      message: "Applicant status updated",
+      record,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
 
 module.exports = {
   createPlacementRecord,
@@ -251,4 +287,5 @@ module.exports = {
   deletePlacementRecord,
   applyToPlacement,
   getPlacementSummary,
+  updateApplicantStatus,
 };
