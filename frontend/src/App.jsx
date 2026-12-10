@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "./api";
 import "./index.css";
 
@@ -16,12 +16,14 @@ export default function App() {
   // Views: "portal" | "login" | "register"
   const [view, setView] = useState("portal");
   const [activeTab, setActiveTab] = useState("home");
+  const [driveFilter, setDriveFilter] = useState("all");
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
   // Login form state
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
 
-  // Registration form state (matches Screenshot 2)
+  // Registration form state
   const [regForm, setRegForm] = useState({
     name: "",
     prn: "",
@@ -73,6 +75,16 @@ export default function App() {
       loadPortalData(auth.token);
     }
   }, [auth.token]);
+
+  const filteredDrives = useMemo(() => {
+    return drives.filter((drive) => {
+      if (driveFilter === "all") return true;
+      if (driveFilter === "applied") {
+        return (drive.applicants || []).some((app) => String(app.student) === currentUserId);
+      }
+      return drive.status === driveFilter;
+    });
+  }, [drives, driveFilter, currentUserId]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -149,6 +161,8 @@ export default function App() {
     setDrives([]);
     setSummary(null);
     setActiveTab("home");
+    setDriveFilter("all");
+    setShowCreateForm(false);
     setStatusMessage("Signed out");
     setErrorMessage("");
   };
@@ -205,6 +219,7 @@ export default function App() {
         driveDate: "",
         status: "upcoming",
       });
+      setShowCreateForm(false);
       setStatusMessage("Placement drive created");
       await loadPortalData(auth.token);
     } catch (err) {
@@ -243,7 +258,6 @@ export default function App() {
     }
   };
 
-  // Dedicated Registration Page (Matches Screenshot 2)
   if (view === "register" && !auth.token) {
     return (
       <div className="auth-stage">
@@ -341,7 +355,6 @@ export default function App() {
     );
   }
 
-  // Dedicated Login Page (Matches Registration Card Proportions)
   if (view === "login" && !auth.token) {
     return (
       <div className="auth-stage">
@@ -403,14 +416,14 @@ export default function App() {
     );
   }
 
-  // Main TKIET Portal Layout (Matches Screenshot 1)
   return (
     <div className="tkiet-shell">
+      {/* Upper Header Div: Only Logo & Institute Name */}
       <header className="tkiet-header">
         <div className="tkiet-logo">
           {!logoError ? (
             <img
-              src="/tkiet-logo.png"
+              src="/tkiet-logo.jpg"
               alt="TKIET Logo"
               onError={() => setLogoError(true)}
             />
@@ -420,64 +433,16 @@ export default function App() {
         </div>
 
         <div className="tkiet-header-body">
-          <h1>Tatyasaheb Kore Institute of Engineering and Technology</h1>
-          <nav className="tkiet-pills" aria-label="Main Navigation">
-            <button
-              type="button"
-              className={`tkiet-pill ${activeTab === "home" ? "active" : ""}`}
-              onClick={() => setActiveTab("home")}
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              className={`tkiet-pill ${activeTab === "records" ? "active" : ""}`}
-              onClick={() => setActiveTab("records")}
-            >
-              Records
-            </button>
-            <button
-              type="button"
-              className={`tkiet-pill ${activeTab === "contact" ? "active" : ""}`}
-              onClick={() => setActiveTab("contact")}
-            >
-              Contact Us
-            </button>
-            {auth.token ? (
-              <button type="button" className="tkiet-pill" onClick={handleLogout}>
-                Sign Out
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="tkiet-pill"
-                  onClick={() => {
-                    setErrorMessage("");
-                    setView("login");
-                  }}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  className="tkiet-pill"
-                  onClick={() => {
-                    setErrorMessage("");
-                    setView("register");
-                  }}
-                >
-                  Register
-                </button>
-              </>
-            )}
-          </nav>
+          <h1 style={{ margin: 0 }}>
+            Tatyasaheb Kore Institute of Engineering and Technology
+          </h1>
         </div>
       </header>
 
+      {/* Two-Column Workspace: Left Navigation Sidebar + Main Content */}
       <div className="tkiet-workspace">
         <aside className="tkiet-card">
-          <h2 className="sidebar-title">Portal Menu</h2>
+          <h2 className="sidebar-title">Menu</h2>
           <div className="sidebar-menu">
             <button
               type="button"
@@ -491,7 +456,7 @@ export default function App() {
               className={`sidebar-item ${activeTab === "records" ? "active" : ""}`}
               onClick={() => setActiveTab("records")}
             >
-              Placement Records
+              Records
             </button>
             <button
               type="button"
@@ -500,10 +465,116 @@ export default function App() {
             >
               Contact Us
             </button>
+
+            {auth.token ? (
+              <button type="button" className="sidebar-item" onClick={handleLogout}>
+                Sign Out
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="sidebar-item"
+                  onClick={() => {
+                    setErrorMessage("");
+                    setView("login");
+                  }}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  className="sidebar-item"
+                  onClick={() => {
+                    setErrorMessage("");
+                    setView("register");
+                  }}
+                >
+                  Register
+                </button>
+              </>
+            )}
           </div>
+
+          {auth.token && (
+            <>
+              <h2 className="sidebar-title" style={{ marginTop: "22px" }}>
+                {auth.user?.role === "tpo" ? "TPO Controls" : "Drive Filters"}
+              </h2>
+              <div className="sidebar-menu">
+                {auth.user?.role === "tpo" && (
+                  <button
+                    type="button"
+                    className={`sidebar-item ${showCreateForm ? "active" : ""}`}
+                    onClick={() => {
+                      setActiveTab("records");
+                      setShowCreateForm((prev) => !prev);
+                    }}
+                  >
+                    {showCreateForm ? "Close Drive Form" : "+ Publish New Drive"}
+                  </button>
+                )}
+
+                {[
+                  { id: "all", label: "All Drives" },
+                  { id: "upcoming", label: "Upcoming" },
+                  { id: "ongoing", label: "Ongoing" },
+                  ...(auth.user?.role === "student"
+                    ? [{ id: "applied", label: "My Applications" }]
+                    : [{ id: "completed", label: "Completed" }]),
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`sidebar-item ${
+                      !showCreateForm && driveFilter === item.id ? "active" : ""
+                    }`}
+                    onClick={() => {
+                      setActiveTab("records");
+                      setDriveFilter(item.id);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {auth.user?.role === "student" && (
+            <>
+              <h2 className="sidebar-title" style={{ marginTop: "22px" }}>
+                My Eligibility
+              </h2>
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <input
+                  className="auth-input"
+                  type="text"
+                  placeholder="Branch (e.g. CSE)"
+                  value={applyForm.branch}
+                  onChange={(e) =>
+                    setApplyForm((prev) => ({ ...prev, branch: e.target.value }))
+                  }
+                />
+                <input
+                  className="auth-input"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="10"
+                  placeholder="CGPA (e.g. 8.4)"
+                  value={applyForm.cgpa}
+                  onChange={(e) =>
+                    setApplyForm((prev) => ({ ...prev, cgpa: e.target.value }))
+                  }
+                />
+              </div>
+            </>
+          )}
+
           {auth.user && (
-            <p style={{ marginTop: "18px", fontSize: "0.88rem", color: "#475569" }}>
-              Signed in as <strong>{auth.user.name}</strong> ({auth.user.role})
+            <p style={{ marginTop: "18px", fontSize: "0.85rem", color: "#64748b" }}>
+              Signed in as <strong>{auth.user.name}</strong> ({auth.user.role.toUpperCase()})
             </p>
           )}
         </aside>
@@ -586,33 +657,7 @@ export default function App() {
                     </div>
                   )}
 
-                  {auth.user?.role === "student" && (
-                    <div className="inline-grid">
-                      <input
-                        className="auth-input"
-                        type="text"
-                        placeholder="Branch (e.g. CSE)"
-                        value={applyForm.branch}
-                        onChange={(e) =>
-                          setApplyForm((prev) => ({ ...prev, branch: e.target.value }))
-                        }
-                      />
-                      <input
-                        className="auth-input"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        max="10"
-                        placeholder="CGPA (e.g. 8.4)"
-                        value={applyForm.cgpa}
-                        onChange={(e) =>
-                          setApplyForm((prev) => ({ ...prev, cgpa: e.target.value }))
-                        }
-                      />
-                    </div>
-                  )}
-
-                  {auth.user?.role === "tpo" && (
+                  {auth.user?.role === "tpo" && showCreateForm && (
                     <form onSubmit={handleCreateDrive} className="inline-grid">
                       <input
                         className="auth-input"
@@ -695,8 +740,10 @@ export default function App() {
 
                   {loading ? (
                     <p>Loading drives...</p>
+                  ) : filteredDrives.length === 0 ? (
+                    <p>No drives found for the selected filter.</p>
                   ) : (
-                    drives.map((drive) => {
+                    filteredDrives.map((drive) => {
                       const myApp = (drive.applicants || []).find(
                         (app) => String(app.student) === currentUserId
                       );
