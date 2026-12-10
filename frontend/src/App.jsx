@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiRequest } from "./api";
 import "./index.css";
 
@@ -13,23 +13,28 @@ export default function App() {
     }
   });
 
+  // Views: "portal" | "login" | "register"
+  const [view, setView] = useState("portal");
   const [activeTab, setActiveTab] = useState("home");
-  const [logoFailed, setLogoFailed] = useState(false);
+  const [logoError, setLogoError] = useState(false);
 
-  // Auth form state
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // Login form state
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+
+  // Registration form state (matches Screenshot 2)
+  const [regForm, setRegForm] = useState({
+    name: "",
+    prn: "",
+    email: "",
+    contactNumber: "",
+    password: "",
+    confirmPassword: "",
+  });
 
   // Portal data state
   const [drives, setDrives] = useState([]);
   const [summary, setSummary] = useState(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-
-  // Student application profile state
   const [applyForm, setApplyForm] = useState({ branch: "CSE", cgpa: "8.4" });
-
-  // TPO create drive form state
   const [newDrive, setNewDrive] = useState({
     companyName: "",
     roleTitle: "",
@@ -69,19 +74,6 @@ export default function App() {
     }
   }, [auth.token]);
 
-  const filteredDrives = useMemo(() => {
-    return drives.filter((drive) => {
-      const matchesStatus = statusFilter === "all" || drive.status === statusFilter;
-      const query = searchTerm.trim().toLowerCase();
-      const matchesSearch =
-        !query ||
-        drive.companyName?.toLowerCase().includes(query) ||
-        drive.roleTitle?.toLowerCase().includes(query) ||
-        (drive.eligibleBranches || []).some((b) => b.toLowerCase().includes(query));
-      return matchesStatus && matchesSearch;
-    });
-  }, [drives, searchTerm, statusFilter]);
-
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage("");
@@ -90,15 +82,60 @@ export default function App() {
     try {
       const data = await apiRequest("/auth/login", {
         method: "POST",
-        body: { email, password },
+        body: { email: loginForm.email, password: loginForm.password },
       });
       const nextAuth = { token: data.token, user: data.user };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nextAuth));
       setAuth(nextAuth);
-      setEmail("");
-      setPassword("");
+      setLoginForm({ email: "", password: "" });
+      setView("portal");
       setActiveTab("records");
       setStatusMessage(`Signed in as ${data.user.name}`);
+    } catch (err) {
+      setErrorMessage(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    setErrorMessage("");
+    setStatusMessage("");
+
+    if (regForm.password !== regForm.confirmPassword) {
+      setErrorMessage("Passwords do not match");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const data = await apiRequest("/auth/register", {
+        method: "POST",
+        body: {
+          name: regForm.name,
+          prn: regForm.prn,
+          email: regForm.email,
+          contactNumber: regForm.contactNumber,
+          password: regForm.password,
+          role: "student",
+        },
+      });
+
+      const nextAuth = { token: data.token, user: data.user };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextAuth));
+      setAuth(nextAuth);
+      setRegForm({
+        name: "",
+        prn: "",
+        email: "",
+        contactNumber: "",
+        password: "",
+        confirmPassword: "",
+      });
+      setView("portal");
+      setActiveTab("records");
+      setStatusMessage(`Account created. Welcome, ${data.user.name}!`);
     } catch (err) {
       setErrorMessage(err.message);
     } finally {
@@ -112,7 +149,7 @@ export default function App() {
     setDrives([]);
     setSummary(null);
     setActiveTab("home");
-    setStatusMessage("You have been signed out.");
+    setStatusMessage("Signed out");
     setErrorMessage("");
   };
 
@@ -128,7 +165,7 @@ export default function App() {
           cgpa: Number(applyForm.cgpa),
         },
       });
-      setStatusMessage(res.message || "Application submitted successfully.");
+      setStatusMessage(res.message || "Application submitted");
       await loadPortalData(auth.token);
     } catch (err) {
       setErrorMessage(err.message);
@@ -140,7 +177,7 @@ export default function App() {
     setErrorMessage("");
     setStatusMessage("");
     try {
-      const branchesArray = newDrive.eligibleBranches
+      const branches = newDrive.eligibleBranches
         .split(",")
         .map((b) => b.trim().toUpperCase())
         .filter(Boolean);
@@ -153,7 +190,7 @@ export default function App() {
           roleTitle: newDrive.roleTitle,
           packageLpa: Number(newDrive.packageLpa),
           minCgpa: newDrive.minCgpa === "" ? 0 : Number(newDrive.minCgpa),
-          eligibleBranches: branchesArray.length ? branchesArray : ["CSE", "IT", "ENTC", "MECH"],
+          eligibleBranches: branches.length ? branches : ["CSE", "IT", "ENTC", "MECH"],
           driveDate: newDrive.driveDate,
           status: newDrive.status,
         },
@@ -168,7 +205,7 @@ export default function App() {
         driveDate: "",
         status: "upcoming",
       });
-      setStatusMessage("New placement drive published.");
+      setStatusMessage("Placement drive created");
       await loadPortalData(auth.token);
     } catch (err) {
       setErrorMessage(err.message);
@@ -183,556 +220,574 @@ export default function App() {
         method: "DELETE",
         token: auth.token,
       });
-      setStatusMessage("Placement drive removed.");
+      setStatusMessage("Placement drive deleted");
       await loadPortalData(auth.token);
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  const handleApplicantStatusChange = async (driveId, studentId, nextStatus) => {
+  const handleApplicantStatus = async (driveId, studentId, status) => {
     setErrorMessage("");
     setStatusMessage("");
     try {
       await apiRequest(`/placements/${driveId}/applicants/${studentId}`, {
         method: "PATCH",
         token: auth.token,
-        body: { status: nextStatus },
+        body: { status },
       });
-      setStatusMessage(`Applicant status updated to ${nextStatus}.`);
+      setStatusMessage(`Status updated to ${status}`);
       await loadPortalData(auth.token);
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  return (
-    <div className="portal-shell">
-      <header className="institute-header">
-        <div className="header-left">
-          <div className="crest-wrapper">
-            {!logoFailed ? (
-              <img
-                src="/tkiet-logo.png"
-                alt="TKIET Emblem"
-                onError={() => setLogoFailed(true)}
-              />
-            ) : (
-              <span className="crest-fallback">TKIET</span>
-            )}
-          </div>
+  // Dedicated Registration Page (Matches Screenshot 2)
+  if (view === "register" && !auth.token) {
+    return (
+      <div className="auth-stage">
+        <div className="auth-card">
+          <h2>Create an Account</h2>
+          <p className="auth-subtext">Sign up to start your placement journey</p>
 
-          <div className="institute-meta">
-            <h1>Tatyasaheb Kore Institute of Engineering and Technology</h1>
-            <p className="institute-subtitle">
-              Training &amp; Placement Cell — Campus Recruitment Management Portal
-            </p>
-            <nav className="pill-nav" aria-label="Primary Navigation">
+          {errorMessage && <div className="msg-err">{errorMessage}</div>}
+
+          <form onSubmit={handleRegister} className="auth-inputs">
+            <input
+              className="auth-input"
+              type="text"
+              placeholder="Full Name"
+              value={regForm.name}
+              onChange={(e) => setRegForm((prev) => ({ ...prev, name: e.target.value }))}
+              required
+            />
+            <input
+              className="auth-input"
+              type="text"
+              placeholder="Permanent register Number (PRN)"
+              value={regForm.prn}
+              onChange={(e) => setRegForm((prev) => ({ ...prev, prn: e.target.value }))}
+              required
+            />
+            <input
+              className="auth-input"
+              type="email"
+              placeholder="Email"
+              value={regForm.email}
+              onChange={(e) => setRegForm((prev) => ({ ...prev, email: e.target.value }))}
+              required
+            />
+            <input
+              className="auth-input"
+              type="tel"
+              placeholder="Contact Number"
+              value={regForm.contactNumber}
+              onChange={(e) =>
+                setRegForm((prev) => ({ ...prev, contactNumber: e.target.value }))
+              }
+              required
+            />
+            <input
+              className="auth-input"
+              type="password"
+              placeholder="Create Password"
+              value={regForm.password}
+              onChange={(e) => setRegForm((prev) => ({ ...prev, password: e.target.value }))}
+              required
+            />
+            <input
+              className="auth-input"
+              type="password"
+              placeholder="Confirm Password"
+              value={regForm.confirmPassword}
+              onChange={(e) =>
+                setRegForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
+              }
+              required
+            />
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? "Creating Account..." : "Sign Up"}
+            </button>
+          </form>
+
+          <div className="auth-links">
+            <span>
+              Already have an account?{" "}
               <button
                 type="button"
-                className={`pill-btn ${activeTab === "home" ? "active" : ""}`}
-                onClick={() => setActiveTab("home")}
+                className="link-btn"
+                onClick={() => {
+                  setErrorMessage("");
+                  setView("login");
+                }}
               >
-                Home
+                Sign In
               </button>
+            </span>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setErrorMessage("");
+                setView("portal");
+              }}
+            >
+              Back to Portal
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Dedicated Login Page (Matches Registration Card Proportions)
+  if (view === "login" && !auth.token) {
+    return (
+      <div className="auth-stage">
+        <div className="auth-card">
+          <h2>Sign In</h2>
+          <p className="auth-subtext">Access your TKIET placement portal account</p>
+
+          {errorMessage && <div className="msg-err">{errorMessage}</div>}
+
+          <form onSubmit={handleLogin} className="auth-inputs">
+            <input
+              className="auth-input"
+              type="email"
+              placeholder="Email"
+              value={loginForm.email}
+              onChange={(e) => setLoginForm((prev) => ({ ...prev, email: e.target.value }))}
+              required
+            />
+            <input
+              className="auth-input"
+              type="password"
+              placeholder="Password"
+              value={loginForm.password}
+              onChange={(e) => setLoginForm((prev) => ({ ...prev, password: e.target.value }))}
+              required
+            />
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? "Signing In..." : "Sign In"}
+            </button>
+          </form>
+
+          <div className="auth-links">
+            <span>
+              Don&apos;t have an account?{" "}
               <button
                 type="button"
-                className={`pill-btn ${activeTab === "records" ? "active" : ""}`}
-                onClick={() => setActiveTab("records")}
+                className="link-btn"
+                onClick={() => {
+                  setErrorMessage("");
+                  setView("register");
+                }}
               >
-                Records
+                Sign Up
               </button>
-              <button
-                type="button"
-                className={`pill-btn ${activeTab === "contact" ? "active" : ""}`}
-                onClick={() => setActiveTab("contact")}
-              >
-                Contact Us
+            </span>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setErrorMessage("");
+                setView("portal");
+              }}
+            >
+              Back to Portal
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Main TKIET Portal Layout (Matches Screenshot 1)
+  return (
+    <div className="tkiet-shell">
+      <header className="tkiet-header">
+        <div className="tkiet-logo">
+          {!logoError ? (
+            <img
+              src="/tkiet-logo.png"
+              alt="TKIET Logo"
+              onError={() => setLogoError(true)}
+            />
+          ) : (
+            <span className="tkiet-logo-fallback">TKIET</span>
+          )}
+        </div>
+
+        <div className="tkiet-header-body">
+          <h1>Tatyasaheb Kore Institute of Engineering and Technology</h1>
+          <nav className="tkiet-pills" aria-label="Main Navigation">
+            <button
+              type="button"
+              className={`tkiet-pill ${activeTab === "home" ? "active" : ""}`}
+              onClick={() => setActiveTab("home")}
+            >
+              Home
+            </button>
+            <button
+              type="button"
+              className={`tkiet-pill ${activeTab === "records" ? "active" : ""}`}
+              onClick={() => setActiveTab("records")}
+            >
+              Records
+            </button>
+            <button
+              type="button"
+              className={`tkiet-pill ${activeTab === "contact" ? "active" : ""}`}
+              onClick={() => setActiveTab("contact")}
+            >
+              Contact Us
+            </button>
+            {auth.token ? (
+              <button type="button" className="tkiet-pill" onClick={handleLogout}>
+                Sign Out
               </button>
-              {auth.token ? (
-                <button type="button" className="pill-btn" onClick={handleLogout}>
-                  Sign Out
-                </button>
-              ) : (
+            ) : (
+              <>
                 <button
                   type="button"
-                  className={`pill-btn ${activeTab === "signin" ? "active" : ""}`}
-                  onClick={() => setActiveTab("signin")}
+                  className="tkiet-pill"
+                  onClick={() => {
+                    setErrorMessage("");
+                    setView("login");
+                  }}
                 >
                   Sign In
                 </button>
-              )}
-            </nav>
-          </div>
+                <button
+                  type="button"
+                  className="tkiet-pill"
+                  onClick={() => {
+                    setErrorMessage("");
+                    setView("register");
+                  }}
+                >
+                  Register
+                </button>
+              </>
+            )}
+          </nav>
         </div>
-
-        {auth.user && (
-          <div className="user-chip">
-            <span className="user-chip-name">{auth.user.name}</span>
-            <span className="role-pill">{auth.user.role}</span>
-          </div>
-        )}
       </header>
 
-      <div className="workspace">
-        <aside className="panel sidebar-panel">
-          <h2 className="sidebar-heading">Portal Navigation</h2>
-          <div className="sidebar-nav">
+      <div className="tkiet-workspace">
+        <aside className="tkiet-card">
+          <h2 className="sidebar-title">Portal Menu</h2>
+          <div className="sidebar-menu">
             <button
               type="button"
-              className={`sidebar-link ${activeTab === "home" ? "active" : ""}`}
+              className={`sidebar-item ${activeTab === "home" ? "active" : ""}`}
               onClick={() => setActiveTab("home")}
             >
-              <span>Overview</span>
+              Home
             </button>
             <button
               type="button"
-              className={`sidebar-link ${activeTab === "records" ? "active" : ""}`}
+              className={`sidebar-item ${activeTab === "records" ? "active" : ""}`}
               onClick={() => setActiveTab("records")}
             >
-              <span>Placement Records</span>
-              {drives.length > 0 && <span>{drives.length}</span>}
+              Placement Records
             </button>
             <button
               type="button"
-              className={`sidebar-link ${activeTab === "contact" ? "active" : ""}`}
+              className={`sidebar-item ${activeTab === "contact" ? "active" : ""}`}
               onClick={() => setActiveTab("contact")}
             >
-              <span>Placement Cell</span>
+              Contact Us
             </button>
-            {!auth.token && (
-              <button
-                type="button"
-                className={`sidebar-link ${activeTab === "signin" ? "active" : ""}`}
-                onClick={() => setActiveTab("signin")}
-              >
-                <span>Account Sign In</span>
-              </button>
-            )}
           </div>
-
-          <div className="sidebar-divider" />
-          <p className="sidebar-note">
-            {auth.token
-              ? `Authenticated session active for ${auth.user?.email}.`
-              : "Sign in with your Student or TPO credentials to access live drive records."}
-          </p>
+          {auth.user && (
+            <p style={{ marginTop: "18px", fontSize: "0.88rem", color: "#475569" }}>
+              Signed in as <strong>{auth.user.name}</strong> ({auth.user.role})
+            </p>
+          )}
         </aside>
 
-        <main className="panel main-panel">
-          {statusMessage && <div className="alert alert-success">{statusMessage}</div>}
-          {errorMessage && <div className="alert alert-error">{errorMessage}</div>}
+        <main className="tkiet-card">
+          {statusMessage && <div className="msg-ok">{statusMessage}</div>}
+          {errorMessage && <div className="msg-err">{errorMessage}</div>}
 
           {activeTab === "home" && (
             <section>
-              <div className="section-header">
-                <div>
-                  <h2>Campus Placement Overview</h2>
-                  <p>
-                    Unified platform for placement drive schedules, eligibility verification, and
-                    recruitment tracking.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setActiveTab(auth.token ? "records" : "signin")}
-                >
-                  {auth.token ? "Open Placement Records" : "Sign In to Portal"}
-                </button>
-              </div>
-
-              <div className="hero-cards">
-                <article className="info-tile">
-                  <h3>Placement Records</h3>
-                  <p>
-                    Inspect upcoming, ongoing, and completed recruitment drives with package details,
-                    branch eligibility, and minimum CGPA benchmarks.
-                  </p>
-                </article>
-                <article className="info-tile">
-                  <h3>Student Applications</h3>
-                  <p>
-                    Verify branch and CGPA eligibility automatically and track application progress
-                    from submission through shortlisting and final selection.
-                  </p>
-                </article>
-                <article className="info-tile">
-                  <h3>TPO Administration</h3>
-                  <p>
-                    Publish new company drives, review candidate submissions, and update selection
-                    statuses with role-protected controls.
-                  </p>
-                </article>
-              </div>
-            </section>
-          )}
-
-          {activeTab === "signin" && !auth.token && (
-            <section>
-              <div className="section-header">
-                <div>
-                  <h2>Portal Sign In</h2>
-                  <p>Enter your registered institute email and password to continue.</p>
-                </div>
-              </div>
-
-              <form onSubmit={handleLogin} className="auth-box">
-                <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
-                  <input
-                    className="input-field"
-                    type="email"
-                    placeholder="Institute Email (e.g. tpo@college.edu)"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                  <input
-                    className="input-field"
-                    type="password"
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  <button type="submit" className="btn btn-primary" disabled={loading}>
-                    {loading ? "Signing In..." : "Sign In"}
+              <h2>TKIET Placement Portal</h2>
+              <p>
+                View active recruitment drives, check CGPA and branch eligibility, submit
+                applications, and track placement statistics.
+              </p>
+              {!auth.token ? (
+                <div style={{ display: "flex", gap: "10px", marginTop: "14px" }}>
+                  <button
+                    type="button"
+                    className="action-btn"
+                    onClick={() => setView("login")}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    className="tkiet-pill"
+                    onClick={() => setView("register")}
+                  >
+                    Create Account
                   </button>
                 </div>
-              </form>
+              ) : (
+                <button
+                  type="button"
+                  className="action-btn"
+                  onClick={() => setActiveTab("records")}
+                >
+                  Open Placement Records
+                </button>
+              )}
             </section>
           )}
 
           {activeTab === "records" && (
             <section>
-              <div className="section-header">
-                <div>
-                  <h2>Placement Records &amp; Drives</h2>
-                  <p>Live recruitment drives, eligibility rules, and summary analytics.</p>
-                </div>
-                {auth.token && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => loadPortalData(auth.token)}
-                  >
-                    Refresh
-                  </button>
-                )}
-              </div>
-
+              <h2>Placement Records</h2>
               {!auth.token ? (
-                <div className="form-card">
-                  <p style={{ margin: "0 0 12px" }}>
-                    Authentication is required to view placement records and submit applications.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setActiveTab("signin")}
-                  >
-                    Go to Sign In
-                  </button>
-                </div>
+                <p>
+                  Please{" "}
+                  <button type="button" className="link-btn" onClick={() => setView("login")}>
+                    Sign In
+                  </button>{" "}
+                  or{" "}
+                  <button type="button" className="link-btn" onClick={() => setView("register")}>
+                    Create an Account
+                  </button>{" "}
+                  to view placement drives.
+                </p>
               ) : (
                 <>
                   {summary && (
-                    <div className="kpi-grid">
-                      <div className="kpi-card">
-                        <div className="kpi-label">Total Drives</div>
-                        <div className="kpi-value">{summary.totalDrives}</div>
+                    <div className="kpi-strip">
+                      <div className="kpi-tile">
+                        <span>Total Drives</span>
+                        <strong>{summary.totalDrives}</strong>
                       </div>
-                      <div className="kpi-card">
-                        <div className="kpi-label">Total Applications</div>
-                        <div className="kpi-value">{summary.totalApplications}</div>
+                      <div className="kpi-tile">
+                        <span>Applications</span>
+                        <strong>{summary.totalApplications}</strong>
                       </div>
-                      <div className="kpi-card">
-                        <div className="kpi-label">Highest Package</div>
-                        <div className="kpi-value">{summary.highestPackageLpa} LPA</div>
+                      <div className="kpi-tile">
+                        <span>Highest Package</span>
+                        <strong>{summary.highestPackageLpa} LPA</strong>
                       </div>
-                      <div className="kpi-card">
-                        <div className="kpi-label">Average Package</div>
-                        <div className="kpi-value">{summary.avgPackageLpa} LPA</div>
+                      <div className="kpi-tile">
+                        <span>Average Package</span>
+                        <strong>{summary.avgPackageLpa} LPA</strong>
                       </div>
                     </div>
                   )}
 
                   {auth.user?.role === "student" && (
-                    <div className="form-card">
-                      <h3>Your Academic Profile for Applications</h3>
-                      <div className="form-grid">
-                        <input
-                          className="input-field"
-                          type="text"
-                          placeholder="Branch (e.g. CSE)"
-                          value={applyForm.branch}
-                          onChange={(e) =>
-                            setApplyForm((prev) => ({ ...prev, branch: e.target.value }))
-                          }
-                        />
-                        <input
-                          className="input-field"
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="10"
-                          placeholder="Current CGPA (e.g. 8.4)"
-                          value={applyForm.cgpa}
-                          onChange={(e) =>
-                            setApplyForm((prev) => ({ ...prev, cgpa: e.target.value }))
-                          }
-                        />
-                      </div>
+                    <div className="inline-grid">
+                      <input
+                        className="auth-input"
+                        type="text"
+                        placeholder="Branch (e.g. CSE)"
+                        value={applyForm.branch}
+                        onChange={(e) =>
+                          setApplyForm((prev) => ({ ...prev, branch: e.target.value }))
+                        }
+                      />
+                      <input
+                        className="auth-input"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="10"
+                        placeholder="CGPA (e.g. 8.4)"
+                        value={applyForm.cgpa}
+                        onChange={(e) =>
+                          setApplyForm((prev) => ({ ...prev, cgpa: e.target.value }))
+                        }
+                      />
                     </div>
                   )}
 
                   {auth.user?.role === "tpo" && (
-                    <form onSubmit={handleCreateDrive} className="form-card">
-                      <h3>Publish New Placement Drive</h3>
-                      <div className="form-grid">
-                        <input
-                          className="input-field"
-                          type="text"
-                          placeholder="Company Name"
-                          value={newDrive.companyName}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({ ...prev, companyName: e.target.value }))
-                          }
-                          required
-                        />
-                        <input
-                          className="input-field"
-                          type="text"
-                          placeholder="Role Title"
-                          value={newDrive.roleTitle}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({ ...prev, roleTitle: e.target.value }))
-                          }
-                          required
-                        />
-                        <input
-                          className="input-field"
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          placeholder="Package (LPA)"
-                          value={newDrive.packageLpa}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({ ...prev, packageLpa: e.target.value }))
-                          }
-                          required
-                        />
-                        <input
-                          className="input-field"
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="10"
-                          placeholder="Minimum CGPA"
-                          value={newDrive.minCgpa}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({ ...prev, minCgpa: e.target.value }))
-                          }
-                        />
-                        <input
-                          className="input-field"
-                          type="text"
-                          placeholder="Branches (e.g. CSE, IT, ENTC)"
-                          value={newDrive.eligibleBranches}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({
-                              ...prev,
-                              eligibleBranches: e.target.value,
-                            }))
-                          }
-                        />
-                        <input
-                          className="input-field"
-                          type="date"
-                          value={newDrive.driveDate}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({ ...prev, driveDate: e.target.value }))
-                          }
-                          required
-                        />
-                        <select
-                          className="select-field"
-                          value={newDrive.status}
-                          onChange={(e) =>
-                            setNewDrive((prev) => ({ ...prev, status: e.target.value }))
-                          }
-                        >
-                          <option value="upcoming">Upcoming</option>
-                          <option value="ongoing">Ongoing</option>
-                          <option value="completed">Completed</option>
-                        </select>
-                        <button type="submit" className="btn btn-primary">
-                          Create Drive
-                        </button>
-                      </div>
+                    <form onSubmit={handleCreateDrive} className="inline-grid">
+                      <input
+                        className="auth-input"
+                        type="text"
+                        placeholder="Company Name"
+                        value={newDrive.companyName}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({ ...prev, companyName: e.target.value }))
+                        }
+                        required
+                      />
+                      <input
+                        className="auth-input"
+                        type="text"
+                        placeholder="Role Title"
+                        value={newDrive.roleTitle}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({ ...prev, roleTitle: e.target.value }))
+                        }
+                        required
+                      />
+                      <input
+                        className="auth-input"
+                        type="number"
+                        step="0.1"
+                        placeholder="Package (LPA)"
+                        value={newDrive.packageLpa}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({ ...prev, packageLpa: e.target.value }))
+                        }
+                        required
+                      />
+                      <input
+                        className="auth-input"
+                        type="number"
+                        step="0.01"
+                        placeholder="Minimum CGPA"
+                        value={newDrive.minCgpa}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({ ...prev, minCgpa: e.target.value }))
+                        }
+                      />
+                      <input
+                        className="auth-input"
+                        type="text"
+                        placeholder="Branches (CSE, IT, ENTC)"
+                        value={newDrive.eligibleBranches}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({
+                            ...prev,
+                            eligibleBranches: e.target.value,
+                          }))
+                        }
+                      />
+                      <input
+                        className="auth-input"
+                        type="date"
+                        value={newDrive.driveDate}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({ ...prev, driveDate: e.target.value }))
+                        }
+                        required
+                      />
+                      <select
+                        className="auth-input"
+                        value={newDrive.status}
+                        onChange={(e) =>
+                          setNewDrive((prev) => ({ ...prev, status: e.target.value }))
+                        }
+                      >
+                        <option value="upcoming">Upcoming</option>
+                        <option value="ongoing">Ongoing</option>
+                        <option value="completed">Completed</option>
+                      </select>
+                      <button type="submit" className="action-btn">
+                        Add Drive
+                      </button>
                     </form>
                   )}
 
-                  <div className="toolbar">
-                    <input
-                      className="input-field"
-                      type="text"
-                      placeholder="Search by company, role, or branch..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                    <select
-                      className="select-field"
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
-                    >
-                      <option value="all">All Statuses</option>
-                      <option value="upcoming">Upcoming</option>
-                      <option value="ongoing">Ongoing</option>
-                      <option value="completed">Completed</option>
-                    </select>
-                  </div>
-
                   {loading ? (
-                    <p>Loading placement drives...</p>
-                  ) : filteredDrives.length === 0 ? (
-                    <p>No placement drives match your filter.</p>
+                    <p>Loading drives...</p>
                   ) : (
-                    <div className="drives-grid">
-                      {filteredDrives.map((drive) => {
-                        const myApplication = (drive.applicants || []).find(
-                          (app) => String(app.student) === currentUserId
-                        );
+                    drives.map((drive) => {
+                      const myApp = (drive.applicants || []).find(
+                        (app) => String(app.student) === currentUserId
+                      );
 
-                        return (
-                          <article key={drive._id} className="drive-card">
-                            <div className="drive-top">
-                              <div>
-                                <h3 className="drive-company">{drive.companyName}</h3>
-                                <p className="drive-role">{drive.roleTitle}</p>
-                              </div>
-                              <span className={`badge badge-${drive.status}`}>
-                                {drive.status}
-                              </span>
-                            </div>
+                      return (
+                        <article key={drive._id} className="drive-box">
+                          <div className="drive-box-top">
+                            <h3>
+                              {drive.companyName} — {drive.roleTitle}
+                            </h3>
+                            <span className="status-tag">{drive.status}</span>
+                          </div>
+                          <p style={{ margin: "0 0 8px", color: "#475569", fontSize: "0.92rem" }}>
+                            Package: <strong>{drive.packageLpa} LPA</strong> | Min CGPA:{" "}
+                            <strong>{drive.minCgpa}</strong> | Branches:{" "}
+                            {(drive.eligibleBranches || []).join(", ")}
+                          </p>
+                          <p style={{ margin: "0 0 12px", color: "#475569", fontSize: "0.9rem" }}>
+                            Drive Date: {new Date(drive.driveDate).toLocaleDateString()} | Applicants:{" "}
+                            {drive.applicants?.length || 0}
+                          </p>
 
-                            <div className="drive-specs">
-                              <span>
-                                <strong>Package:</strong> {drive.packageLpa} LPA
-                              </span>
-                              <span>
-                                <strong>Min CGPA:</strong> {drive.minCgpa}
-                              </span>
-                              <span>
-                                <strong>Drive Date:</strong>{" "}
-                                {new Date(drive.driveDate).toLocaleDateString("en-IN", {
-                                  day: "2-digit",
-                                  month: "short",
-                                  year: "numeric",
-                                })}
-                              </span>
-                              <span>
-                                <strong>Applicants:</strong> {drive.applicants?.length || 0}
-                              </span>
-                            </div>
+                          {auth.user?.role === "student" && (
+                            <button
+                              type="button"
+                              className="action-btn"
+                              disabled={Boolean(myApp)}
+                              onClick={() => handleApply(drive._id)}
+                            >
+                              {myApp ? `Applied (${myApp.status})` : "Apply Now"}
+                            </button>
+                          )}
 
-                            <div className="branch-tags">
-                              {(drive.eligibleBranches || []).map((branch) => (
-                                <span key={branch} className="branch-tag">
-                                  {branch}
-                                </span>
-                              ))}
-                            </div>
+                          {auth.user?.role === "tpo" && (
+                            <>
+                              <button
+                                type="button"
+                                className="danger-btn"
+                                onClick={() => handleDeleteDrive(drive._id)}
+                              >
+                                Delete Drive
+                              </button>
 
-                            <div className="drive-footer">
-                              {auth.user?.role === "student" && (
-                                <>
-                                  <span>
-                                    {myApplication ? (
-                                      <>
-                                        Application Status:{" "}
-                                        <strong>{myApplication.status.toUpperCase()}</strong>
-                                      </>
-                                    ) : (
-                                      "Eligible students may apply directly."
-                                    )}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="btn btn-primary"
-                                    disabled={Boolean(myApplication)}
-                                    onClick={() => handleApply(drive._id)}
-                                  >
-                                    {myApplication ? "Applied" : "Apply Now"}
-                                  </button>
-                                </>
+                              {drive.applicants && drive.applicants.length > 0 && (
+                                <table className="app-table">
+                                  <thead>
+                                    <tr>
+                                      <th>Student ID</th>
+                                      <th>Branch</th>
+                                      <th>CGPA</th>
+                                      <th>Status</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {drive.applicants.map((app) => {
+                                      const sid = String(app.student);
+                                      return (
+                                        <tr key={sid}>
+                                          <td>{sid}</td>
+                                          <td>{app.branch}</td>
+                                          <td>{app.cgpa}</td>
+                                          <td>
+                                            <select
+                                              className="auth-input"
+                                              style={{ height: "34px", maxWidth: "150px" }}
+                                              value={app.status}
+                                              onChange={(e) =>
+                                                handleApplicantStatus(
+                                                  drive._id,
+                                                  sid,
+                                                  e.target.value
+                                                )
+                                              }
+                                            >
+                                              <option value="applied">Applied</option>
+                                              <option value="shortlisted">Shortlisted</option>
+                                              <option value="selected">Selected</option>
+                                              <option value="rejected">Rejected</option>
+                                            </select>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
                               )}
-
-                              {auth.user?.role === "tpo" && (
-                                <>
-                                  <span>Manage drive and candidate statuses</span>
-                                  <button
-                                    type="button"
-                                    className="btn btn-danger"
-                                    onClick={() => handleDeleteDrive(drive._id)}
-                                  >
-                                    Delete Drive
-                                  </button>
-                                </>
-                              )}
-                            </div>
-
-                            {auth.user?.role === "tpo" &&
-                              drive.applicants &&
-                              drive.applicants.length > 0 && (
-                                <div className="applicants-panel">
-                                  <table className="applicants-table">
-                                    <thead>
-                                      <tr>
-                                        <th>Student ID</th>
-                                        <th>Branch</th>
-                                        <th>CGPA</th>
-                                        <th>Status</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {drive.applicants.map((app) => {
-                                        const sid = String(app.student);
-                                        return (
-                                          <tr key={sid}>
-                                            <td>{sid}</td>
-                                            <td>{app.branch}</td>
-                                            <td>{app.cgpa}</td>
-                                            <td>
-                                              <select
-                                                className="select-field"
-                                                style={{ padding: "5px 8px", maxWidth: "150px" }}
-                                                value={app.status}
-                                                onChange={(e) =>
-                                                  handleApplicantStatusChange(
-                                                    drive._id,
-                                                    sid,
-                                                    e.target.value
-                                                  )
-                                                }
-                                              >
-                                                <option value="applied">Applied</option>
-                                                <option value="shortlisted">Shortlisted</option>
-                                                <option value="selected">Selected</option>
-                                                <option value="rejected">Rejected</option>
-                                              </select>
-                                            </td>
-                                          </tr>
-                                        );
-                                      })}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              )}
-                          </article>
-                        );
-                      })}
-                    </div>
+                            </>
+                          )}
+                        </article>
+                      );
+                    })
                   )}
                 </>
               )}
@@ -741,30 +796,9 @@ export default function App() {
 
           {activeTab === "contact" && (
             <section>
-              <div className="section-header">
-                <div>
-                  <h2>Training &amp; Placement Cell</h2>
-                  <p>Official campus recruitment contact details and office hours.</p>
-                </div>
-              </div>
-
-              <div className="hero-cards">
-                <article className="info-tile">
-                  <h3>Campus Address</h3>
-                  <p>
-                    Tatyasaheb Kore Institute of Engineering and Technology (TKIET), Warananagar,
-                    Tal. Panhala, Dist. Kolhapur, Maharashtra 416113.
-                  </p>
-                </article>
-                <article className="info-tile">
-                  <h3>TPO Desk</h3>
-                  <p>
-                    Email: placement@tkiet.edu
-                    <br />
-                    Hours: Monday – Saturday, 10:00 AM – 5:30 PM
-                  </p>
-                </article>
-              </div>
+              <h2>Contact Training &amp; Placement Cell</h2>
+              <p>Tatyasaheb Kore Institute of Engineering and Technology, Warananagar.</p>
+              <p>Email: placement@tkiet.edu</p>
             </section>
           )}
         </main>
