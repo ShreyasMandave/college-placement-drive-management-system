@@ -2,8 +2,12 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  padding: 0;
+  width: 100%;
+  overflow-x: hidden;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #e9eef5;
   color: #111827;
@@ -12,9 +16,10 @@ body {
 
 /* Main Portal Container */
 .tkiet-shell {
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 20px 22px 36px;
+  padding: clamp(12px, 2vw, 24px);
 }
 
 /* Top Header Div */
@@ -22,17 +27,18 @@ body {
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
   border-radius: 20px;
-  padding: 22px 32px;
+  padding: clamp(16px, 2.5vw, 28px);
   display: flex;
   align-items: center;
-  gap: 36px;
+  gap: clamp(16px, 3vw, 36px);
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
-  margin-bottom: 22px;
+  margin-bottom: clamp(14px, 2vw, 22px);
+  min-width: 0;
 }
 
 .tkiet-logo {
-  width: 104px;
-  height: 104px;
+  width: clamp(64px, 11vw, 104px);
+  height: clamp(64px, 11vw, 104px);
   border-radius: 14px;
   background: #f8fafc;
   border: 1.5px solid #e2e8f0;
@@ -46,28 +52,37 @@ body {
 .tkiet-logo img {
   max-width: 100%;
   max-height: 100%;
+  width: auto;
+  height: auto;
   object-fit: contain;
 }
 
 .tkiet-logo-fallback {
   font-weight: 800;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   color: #1d4ed8;
   letter-spacing: 0.05em;
 }
 
+.tkiet-header-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .tkiet-header-body h1 {
-  margin: 0 0 14px;
-  font-size: clamp(1.45rem, 2.7vw, 2.25rem);
+  margin: 0;
+  font-size: clamp(1.15rem, 2.6vw, 2.15rem);
   font-weight: 800;
-  line-height: 1.16;
+  line-height: 1.2;
   color: #090d16;
+  overflow-wrap: anywhere;
 }
 
 .tkiet-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .tkiet-pill {
@@ -75,10 +90,11 @@ body {
   color: #2563eb;
   border: 1.5px solid #2563eb;
   border-radius: 999px;
-  padding: 6px 18px;
-  font-size: 0.95rem;
+  padding: 7px 16px;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -91,25 +107,30 @@ body {
 /* Two-Column Workspace (Left Sidebar Div + Main Content Div) */
 .tkiet-workspace {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 22px;
-  align-items: stretch;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: clamp(14px, 2vw, 22px);
+  align-items: start;
+  min-width: 0;
 }
 
 .tkiet-card {
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
   border-radius: 20px;
-  padding: 24px 26px;
-  min-height: 500px;
+  padding: clamp(16px, 2.2vw, 26px);
+  min-width: 0;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
 }
 
+main.tkiet-card {
+  min-height: 460px;
+}
+
 .sidebar-title {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   padding-bottom: 10px;
   border-bottom: 1.5px solid #e2e8f0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #0f172a;
 }
@@ -117,7 +138,7 @@ body {
 .sidebar-menu {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .sidebar-item {
@@ -127,8 +148,8 @@ body {
   color: #1e293b;
   border: 1.5px solid #cbd5e1;
   border-radius: 12px;
-  padding: 11px 14px;
-  font-size: 0.94rem;
+  padding: 10px 14px;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -147,34 +168,35 @@ body {
 
 /* Centered Login & Registration Div */
 .auth-stage {
-  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 16px;
+  padding: clamp(14px, 3vw, 28px) 16px;
   background-color: #e9eef5;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 430px;
+  max-width: 440px;
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
   border-radius: 18px;
-  padding: 32px 30px 28px;
+  padding: clamp(22px, 4vw, 32px);
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.1);
 }
 
 .auth-card h2 {
   margin: 0 0 6px;
   text-align: center;
-  font-size: 1.75rem;
+  font-size: clamp(1.4rem, 3vw, 1.75rem);
   font-weight: 800;
   color: #111827;
 }
 
 .auth-subtext {
-  margin: 0 0 22px;
+  margin: 0 0 20px;
   text-align: center;
   font-size: 0.92rem;
   color: #4b5563;
@@ -183,13 +205,14 @@ body {
 .auth-inputs {
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
 }
 
 .auth-input {
   width: 100%;
-  height: 46px;
-  padding: 0 15px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
   border: 1.5px solid #cbd5e1;
   border-radius: 10px;
   font-size: 0.95rem;
@@ -242,6 +265,7 @@ body {
   gap: 8px;
   font-size: 0.9rem;
   color: #4b5563;
+  text-align: center;
 }
 
 .link-btn {
@@ -261,16 +285,17 @@ body {
 /* Inner Sub-Divs (KPI Tiles, Form Grid, Drive Cards) */
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 14px;
-  margin: 16px 0 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 20px;
 }
 
 .kpi-tile {
   background: #f8fafc;
   border: 1.5px solid #cbd5e1;
   border-radius: 14px;
-  padding: 15px 17px;
+  padding: 14px 16px;
+  min-width: 0;
   box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04);
 }
 
@@ -283,14 +308,15 @@ body {
 }
 
 .kpi-tile strong {
-  font-size: 1.4rem;
+  font-size: clamp(1.1rem, 1.8vw, 1.4rem);
   font-weight: 800;
   color: #0f172a;
+  overflow-wrap: anywhere;
 }
 
 .inline-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
   padding: 16px;
   margin-bottom: 20px;
@@ -303,16 +329,18 @@ body {
   background: #f8fafc;
   border: 1.5px solid #cbd5e1;
   border-radius: 14px;
-  padding: 18px 20px;
+  padding: clamp(14px, 2vw, 20px);
   margin-bottom: 14px;
+  min-width: 0;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 
 .drive-box-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
   padding-bottom: 10px;
   margin-bottom: 10px;
   border-bottom: 1px solid #e2e8f0;
@@ -320,12 +348,13 @@ body {
 
 .drive-box-top h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: clamp(1rem, 1.5vw, 1.15rem);
   color: #0f172a;
+  overflow-wrap: anywhere;
 }
 
 .status-tag {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   text-transform: uppercase;
   padding: 4px 11px;
@@ -333,6 +362,7 @@ body {
   background: #eff6ff;
   color: #1d4ed8;
   border: 1.5px solid #93c5fd;
+  white-space: nowrap;
 }
 
 .action-btn {
@@ -360,8 +390,8 @@ body {
   color: #b91c1c;
   border: 1.5px solid #fca5a5;
   border-radius: 9px;
-  padding: 7px 13px;
-  font-size: 0.84rem;
+  padding: 8px 14px;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -370,36 +400,41 @@ body {
   background: #fecaca;
 }
 
-.msg-ok {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1.5px solid #6ee7b7;
+.msg-ok,
+.msg-err {
   padding: 10px 14px;
   border-radius: 10px;
   margin-bottom: 14px;
   font-size: 0.9rem;
   font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.msg-ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1.5px solid #6ee7b7;
 }
 
 .msg-err {
   background: #fef2f2;
   color: #991b1b;
   border: 1.5px solid #fca5a5;
-  padding: 10px 14px;
+}
+
+.app-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1.5px solid #cbd5e1;
   border-radius: 10px;
-  margin-bottom: 14px;
-  font-size: 0.9rem;
-  font-weight: 500;
+  background: #ffffff;
 }
 
 .app-table {
   width: 100%;
+  min-width: 520px;
   border-collapse: collapse;
-  margin-top: 14px;
-  background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 10px;
-  overflow: hidden;
   font-size: 0.86rem;
 }
 
@@ -408,6 +443,7 @@ body {
   text-align: left;
   padding: 9px 12px;
   border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
 }
 
 .app-table th {
@@ -416,18 +452,60 @@ body {
   color: #334155;
 }
 
+/* Tablet */
+@media (max-width: 1024px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile / Stacked Workspace */
 @media (max-width: 820px) {
   .tkiet-header {
     flex-direction: column;
     align-items: flex-start;
-    gap: 16px;
+    text-align: left;
   }
 
   .tkiet-workspace {
     grid-template-columns: 1fr;
   }
 
-  .tkiet-card {
+  .sidebar-menu {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  main.tkiet-card {
     min-height: auto;
+  }
+}
+
+/* Small Phones */
+@media (max-width: 520px) {
+  .kpi-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .inline-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar-menu {
+    grid-template-columns: 1fr;
+  }
+
+  .tkiet-pills {
+    width: 100%;
+  }
+
+  .tkiet-pill {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .action-btn,
+  .danger-btn {
+    width: 100%;
   }
 }

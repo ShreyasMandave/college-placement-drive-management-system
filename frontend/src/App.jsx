@@ -423,10 +423,10 @@ export default function App() {
         <div className="tkiet-logo">
           {!logoError ? (
             <img
-              src="/tkiet-logo.jpg"
-              alt="TKIET Logo"
-              onError={() => setLogoError(true)}
-            />
+            src="/tkiet_logo.jpg"
+            alt="TKIET Logo"
+            onError={() => setLogoError(true)}
+          />
           ) : (
             <span className="tkiet-logo-fallback">TKIET</span>
           )}
